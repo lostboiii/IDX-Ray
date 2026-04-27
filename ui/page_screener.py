@@ -26,6 +26,7 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
                 t("preset_all", lang),
                 t("preset_value", lang),
                 t("preset_technical", lang),
+                t("preset_smart_money", lang),
                 t("preset_foreign", lang),
             ],
             key="screener_preset",
@@ -51,7 +52,11 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
         st.markdown("**Dimension Filters**")
         min_tech = st.slider(f"Min {t('technical', lang)}", 0, 100, 0, 5, key="ft")
         min_fund = st.slider(f"Min {t('fundamental', lang)}", 0, 100, 0, 5, key="ff")
+        min_sm = st.slider(f"Min {t('smart_money', lang)}", 0, 100, 0, 5, key="fsm")
         min_foreign = st.slider(f"Min {t('foreign_flow', lang)}", 0, 100, 0, 5, key="ffr")
+        
+        from config import RISK_LIQUIDITY
+        min_turnover = st.slider(f"Min {t('turnover', lang)} (Miliar/Hari)", 0.0, 50.0, RISK_LIQUIDITY.get("min_turnover_miliar", 2.0), 0.5, key="fturn")
 
     # ── Apply Filters ──
     df = screener_df.copy()
@@ -63,6 +68,8 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
         df = df[df["technical_score"] >= 70]
     elif t("preset_foreign", lang) in preset:
         df = df[df["foreign_score"] >= 70]
+    elif t("preset_smart_money", lang) in preset:
+        df = df[df["smart_money_score"] >= 70]
 
     if selected_sectors:
         df = df[df["sector"].isin(selected_sectors)]
@@ -70,7 +77,11 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
     df = df[df["total_score"] >= min_score]
     df = df[df["technical_score"] >= min_tech]
     df = df[df["fundamental_score"] >= min_fund]
+    df = df[df["smart_money_score"] >= min_sm]
     df = df[df["foreign_score"] >= min_foreign]
+    
+    # --- Liquidity Filter ---
+    df = df[df["turnover_miliar"] >= min_turnover]
 
     # ── Search ──
     search = st.text_input(t("search_stock", lang), "", key="screener_search")
@@ -100,13 +111,13 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
         return
 
     display_df = df[[
-        "ticker", "name", "sector", "total_score", "grade",
-        "technical_score", "fundamental_score", "foreign_score",
+        "ticker", "name", "sector", "total_score", "score_momentum", "insight", "grade",
+        "technical_score", "fundamental_score", "smart_money_score", "foreign_score", "turnover_miliar"
     ]].copy()
 
     display_df.columns = [
-        "Ticker", "Name", t("sector", lang), t("total_score", lang), t("grade", lang),
-        t("technical", lang), t("fundamental", lang), t("foreign_flow", lang),
+        "Ticker", "Name", t("sector", lang), t("total_score", lang), t("momentum", lang), "Insight", t("grade", lang),
+        t("technical", lang), t("fundamental", lang), t("smart_money", lang), t("foreign_flow", lang), "Turnover (M)"
     ]
 
     # Color-code scores
@@ -126,16 +137,28 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
         c = grade_colors.get(val, "#888")
         return f"background-color: {c}33; color: {c}; font-weight: 800;"
 
+    def color_momentum(val):
+        try:
+            v = float(val)
+            if v > 0: return "color: #00d4aa; font-weight: bold;"
+            if v < 0: return "color: #ff4757; font-weight: bold;"
+            return "color: #888;"
+        except: return ""
+
     score_cols = [
         t("total_score", lang), t("technical", lang), t("fundamental", lang),
-        t("foreign_flow", lang),
+        t("smart_money", lang), t("foreign_flow", lang),
     ]
 
     styled = display_df.style.map(
         color_score, subset=score_cols
     ).map(
         color_grade, subset=[t("grade", lang)]
-    )
+    ).map(
+        color_momentum, subset=[t("momentum", lang)]
+    ).format({
+        "Turnover (M)": "Rp {:.1f}B"
+    })
 
     st.dataframe(
         styled,

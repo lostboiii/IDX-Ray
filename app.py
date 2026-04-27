@@ -20,6 +20,7 @@ from scrapers.yfinance_fetcher import fetch_ohlcv, fetch_fundamental
 from scrapers.idx_scraper import fetch_foreign_flow, fetch_market_summary
 from analysis.technical import score_technical
 from analysis.fundamental import score_fundamental
+from analysis.smart_money import score_smart_money
 from analysis.foreign_flow import score_foreign_flow
 from analysis.scorer import calculate_total_score, build_screener_dataframe
 from ui.components import inject_custom_css
@@ -98,18 +99,20 @@ def load_all_data(_stock_list, _weights_tuple):
             # Score each dimension
             tech_result = score_technical(ohlcv)
             fund_result = score_fundamental(fund_data)
+            smart_money_result = score_smart_money(ohlcv)
             foreign_result = score_foreign_flow(foreign_df)
 
             # Convert _weights_tuple back to dict
             weights = {
                 "technical": _weights_tuple[0],
                 "fundamental": _weights_tuple[1],
-                "foreign_flow": _weights_tuple[2],
+                "smart_money": _weights_tuple[2],
+                "foreign_flow": _weights_tuple[3],
             }
 
             # Combined score
             combined = calculate_total_score(
-                tech_result, fund_result, foreign_result,
+                tech_result, fund_result, smart_money_result, foreign_result,
                 weights=weights,
             )
 
@@ -131,6 +134,7 @@ def load_all_data(_stock_list, _weights_tuple):
                 "grade": combined["grade"],
                 "technical_score": combined["technical_score"],
                 "fundamental_score": combined["fundamental_score"],
+                "smart_money_score": combined["smart_money_score"],
                 "foreign_score": combined["foreign_score"],
             })
 
@@ -138,6 +142,7 @@ def load_all_data(_stock_list, _weights_tuple):
             score_details[ticker] = {
                 "technical": tech_result,
                 "fundamental": fund_result,
+                "smart_money": smart_money_result,
                 "foreign": foreign_result,
                 "combined": combined,
             }
@@ -155,15 +160,66 @@ def load_all_data(_stock_list, _weights_tuple):
                 "grade": "C+",
                 "technical_score": 50,
                 "fundamental_score": 50,
+                "smart_money_score": 50,
                 "foreign_score": 50,
             })
 
     progress_bar.empty()
     status_text.empty()
 
-    screener_df = build_screener_dataframe(stock_scores)
+    # --- Market / Benchmark Data for RS ---
     market_data = fetch_market_summary()
+    ihsg_ticker = "^JKSE"
+    ihsg_ohlcv = fetch_ohlcv(ihsg_ticker)
 
+    # Recalculate with benchmark for RS and Momentum
+    for row in stock_scores:
+        ticker = row["ticker"]
+        ohlcv = ohlcv_cache.get(ticker)
+        if ohlcv is not None and not ohlcv.empty:
+            # Current Tech Score with IHSG
+            tech_res = score_technical(ohlcv, ihsg_ohlcv)
+            row["technical_score"] = tech_res["score"]
+            score_details[ticker]["technical"] = tech_res
+            
+            # Score Momentum (Compare current with 5 days ago)
+            if len(ohlcv) > 10:
+                old_ohlcv = ohlcv.iloc[:-5]
+                old_tech = score_technical(old_ohlcv, ihsg_ohlcv.iloc[:-5] if not ihsg_ohlcv.empty else None)
+                row["score_momentum"] = tech_res["score"] - old_tech["score"]
+            else:
+                row["score_momentum"] = 0
+            
+            # Turnover (Likuiditas) - Price * Volume avg 20 days
+            avg_vol = ohlcv["Volume"].tail(20).mean()
+            price = row["price"] or 0
+            row["turnover_miliar"] = (price * avg_vol) / 1_000_000_000
+
+            # --- Weekly Trend Context (Proxy 100-Day SMA) ---
+            if len(ohlcv) >= 100:
+                sma100 = ohlcv["Close"].rolling(100).mean().iloc[-1]
+                row["weekly_trend"] = "Bullish" if price > sma100 else "Bearish"
+            else:
+                row["weekly_trend"] = "Neutral"
+
+            # Re-calculate Total Score to include RS impact
+            weights = score_details[ticker]["combined"]["weights"]
+            new_combined = calculate_total_score(
+                tech_res, 
+                score_details[ticker]["fundamental"],
+                score_details[ticker]["smart_money"],
+                score_details[ticker]["foreign"],
+                weights=weights
+            )
+            row["total_score"] = new_combined["total_score"]
+            row["grade"] = new_combined["grade"]
+            score_details[ticker]["combined"] = new_combined
+            
+            # Generate Automated Insight
+            from utils.helpers import generate_insight
+            row["insight"] = generate_insight(row, st.session_state["lang"])
+
+    screener_df = build_screener_dataframe(stock_scores)
     return screener_df, ohlcv_cache, foreign_cache, score_details, market_data
 
 
@@ -230,9 +286,10 @@ def main():
     # ── Load Data ──
     weights = st.session_state.get("weights", SCORING_WEIGHTS)
     weights_tuple = (
-        weights.get("technical", 0.35),
-        weights.get("fundamental", 0.35),
-        weights.get("foreign_flow", 0.30),
+        weights.get("technical", 0.25),
+        weights.get("fundamental", 0.25),
+        weights.get("smart_money", 0.25),
+        weights.get("foreign_flow", 0.25),
     )
 
     # Check if we need to recalculate

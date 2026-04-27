@@ -55,7 +55,7 @@ def _adx(high: pd.Series, low: pd.Series, close: pd.Series, length=14):
     minus_di = 100 * (minus_dm.ewm(alpha=1/length, min_periods=length).mean() / atr.replace(0, np.nan))
     dx = 100 * ((plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan))
     adx = dx.ewm(alpha=1/length, min_periods=length).mean()
-    return adx
+    return adx, atr
 
 def _stochastic(high: pd.Series, low: pd.Series, close: pd.Series, k=14, d=3):
     lowest_low = low.rolling(window=k, min_periods=k).min()
@@ -87,7 +87,7 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
         df["MACD"] = macd_line
         df["MACD_Signal"] = signal_line
         df["MACD_Hist"] = histogram
-        df["ADX"] = _adx(df["High"], df["Low"], df["Close"], T["adx_period"])
+        df["ADX"], df["ATR"] = _adx(df["High"], df["Low"], df["Close"], T["adx_period"])
         df["RSI_14"] = _rsi(df["Close"], T["rsi_period"])
         df["STOCHk"], df["STOCHd"] = _stochastic(df["High"], df["Low"], df["Close"], T["stoch_k"], T["stoch_d"])
         df["BBU"], df["BBM"], df["BBL"] = _bbands(df["Close"], T["bbands_period"], T["bbands_std"])
@@ -98,8 +98,11 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def score_technical(df: pd.DataFrame) -> dict:
-    """Calculate technical score (0-100) from OHLCV DataFrame."""
+def score_technical(df: pd.DataFrame, benchmark_df: pd.DataFrame = None) -> dict:
+    """
+    Calculate technical score (0-100) from OHLCV DataFrame.
+    benchmark_df is usually IHSG for Relative Strength.
+    """
     if df is None or df.empty or len(df) < 30:
         return {"score": 50, "components": {}, "signals": []}
 
@@ -210,10 +213,51 @@ def score_technical(df: pd.DataFrame) -> dict:
             vol_score = 55
     scores.append(("volatility", vol_score, 0.15))
 
+    # ── 5. Relative Strength vs IHSG ──
+    rs_score = 50
+    if benchmark_df is not None and not benchmark_df.empty:
+        try:
+            rs_period = 20
+            # Align dates
+            common_idx = df.index.intersection(benchmark_df.index)
+            if len(common_idx) >= rs_period:
+                stock_ret = df["Close"].loc[common_idx].pct_change(rs_period).iloc[-1]
+                bench_ret = benchmark_df["Close"].loc[common_idx].pct_change(rs_period).iloc[-1]
+                rs_ratio = stock_ret - bench_ret
+                
+                if rs_ratio > 0.05:
+                    rs_score = 90; signals.append(("💪", f"Outperform IHSG ({rs_ratio*100:+.1f}%)"))
+                elif rs_ratio > 0:
+                    rs_score = 70
+                elif rs_ratio > -0.05:
+                    rs_score = 40
+                else:
+                    rs_score = 20; signals.append(("📉", f"Underperform IHSG ({rs_ratio*100:+.1f}%)"))
+        except:
+            pass
+    scores.append(("rs", rs_score, 0.20))
+
     total = sum(s * w for _, s, w in scores)
+    
+    # --- SL/TP based on ATR ---
+    atr = _val("ATR")
+    sl = None
+    tp = None
+    if atr and close:
+        sl = close - (atr * 2.0)
+        tp = close + (atr * 3.0)
+
     return {
         "score": round(clamp(total), 1),
         "components": {n: round(s, 1) for n, s, _ in scores},
         "signals": signals,
-        "indicators": {"close": close, "sma20": sma20, "sma50": sma50, "rsi": rsi},
+        "indicators": {
+            "close": close, 
+            "sma20": sma20, 
+            "sma50": sma50, 
+            "rsi": rsi,
+            "atr": atr,
+            "stop_loss": sl,
+            "take_profit": tp,
+        },
     }

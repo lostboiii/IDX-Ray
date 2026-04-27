@@ -27,12 +27,12 @@ def render_watchlist(screener_df: pd.DataFrame, lang: str = "id"):
     # ── Styled Table ──
     display_df = df[[
         "ticker", "name", "sector", "total_score", "grade",
-        "technical_score", "fundamental_score", "foreign_score",
+        "technical_score", "fundamental_score", "smart_money_score", "foreign_score",
     ]].copy()
 
     display_df.columns = [
         "Ticker", "Name", t("sector", lang), t("total_score", lang), t("grade", lang),
-        t("technical", lang), t("fundamental", lang), t("foreign_flow", lang),
+        t("technical", lang), t("fundamental", lang), t("smart_money", lang), t("foreign_flow", lang),
     ]
 
     def color_score(val):
@@ -53,7 +53,7 @@ def render_watchlist(screener_df: pd.DataFrame, lang: str = "id"):
 
     score_cols = [
         t("total_score", lang), t("technical", lang), t("fundamental", lang),
-        t("foreign_flow", lang),
+        t("smart_money", lang), t("foreign_flow", lang),
     ]
 
     styled = display_df.style.map(

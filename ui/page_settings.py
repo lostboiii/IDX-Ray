@@ -54,17 +54,23 @@ def render_settings(lang: str = "id"):
         key="w_fund",
     )
 
+    w_sm = st.slider(
+        f"🐳 {t('smart_money', lang)}",
+        0.0, 1.0, current.get("smart_money", 0.25), 0.05,
+        key="w_sm",
+    )
     w_foreign = st.slider(
         f"🌍 {t('foreign_flow', lang)}",
         0.0, 1.0, current.get("foreign_flow", 0.25), 0.05,
         key="w_foreign",
     )
 
-    total_w = w_tech + w_fund + w_foreign
+    total_w = w_tech + w_fund + w_sm + w_foreign
     if total_w > 0:
         norm = {
             "technical": round(w_tech / total_w, 3),
             "fundamental": round(w_fund / total_w, 3),
+            "smart_money": round(w_sm / total_w, 3),
             "foreign_flow": round(w_foreign / total_w, 3),
         }
     else:
@@ -72,10 +78,10 @@ def render_settings(lang: str = "id"):
 
     # Show normalized weights
     st.markdown("**Normalized Weights:**")
-    cols = st.columns(3)
-    labels = [t("technical", lang), t("fundamental", lang), t("foreign_flow", lang)]
-    keys = ["technical", "fundamental", "foreign_flow"]
-    colors = ["#00d4aa", "#4ecdc4", "#ff8c42"]
+    cols = st.columns(4)
+    labels = [t("technical", lang), t("fundamental", lang), t("smart_money", lang), t("foreign_flow", lang)]
+    keys = ["technical", "fundamental", "smart_money", "foreign_flow"]
+    colors = ["#00d4aa", "#4ecdc4", "#ffc048", "#ff8c42"]
     for i, (label, key, color) in enumerate(zip(labels, keys, colors)):
         with cols[i]:
             pct = norm[key] * 100
@@ -119,7 +125,7 @@ def render_settings(lang: str = "id"):
         <h3 style="margin:0 0 8px;color:#00d4aa;">🛰️ IDX-Ray v1.0</h3>
         <p style="color:rgba(255,255,255,0.6);font-size:13px;line-height:1.6;margin:0;">
             Radar cerdas untuk mendeteksi peluang saham terbaik di Bursa Efek Indonesia.
-            Menggabungkan analisis teknikal, fundamental, dan foreign flow
+            Menggabungkan analisis teknikal, fundamental, smart money flow, dan foreign flow
             dalam satu platform dengan sistem scoring terintegrasi 0-100.
         </p>
         <br>

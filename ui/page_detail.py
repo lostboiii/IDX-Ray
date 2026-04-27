@@ -77,15 +77,25 @@ def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ── Radar Chart + Score Breakdown ──
-    c1, c2 = st.columns([1, 1])
+    # --- Automated Trade Insight Card ---
+    insight = row.get("insight", "")
+    st.markdown(f"""
+    <div style="background:rgba(0,180,216,0.1);padding:18px;border-radius:12px;border:1px solid rgba(0,180,216,0.2);margin-bottom:20px;">
+        <span style="font-size:12px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:1px;">🤖 IDX-Ray Smart Insight:</span><br>
+        <span style="font-size:16px;font-weight:600;color:#00b4d8;">{insight}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    c1, c2 = st.columns([1.5, 1])
 
     with c1:
         render_section_header(t("score_breakdown", lang))
         categories = [t("technical", lang), t("fundamental", lang),
-                      t("foreign_flow", lang)]
+                      t("smart_money", lang), t("foreign_flow", lang)]
         values = [
             row.get("technical_score", 50),
             row.get("fundamental_score", 50),
+            row.get("smart_money_score", 50),
             row.get("foreign_score", 50),
         ]
         values_closed = values + [values[0]]
@@ -122,19 +132,60 @@ def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
         )
         st.plotly_chart(fig_radar, use_container_width=True)
 
+        # --- Risk Management Section ---
+        st.markdown("<br>", unsafe_allow_html=True)
+        render_section_header(f"🛡️ {t('stop_loss', lang)} & {t('take_profit', lang)}")
+        
+        tech_metrics = score_details_cache.get(ticker, {}).get("technical", {}).get("indicators", {})
+        sl = tech_metrics.get("stop_loss")
+        tp = tech_metrics.get("take_profit")
+        atr = tech_metrics.get("atr")
+        
+        c_r1, c_r2 = st.columns(2)
+        with c_r1:
+            st.markdown(f"""
+            <div style="background:rgba(255,71,87,0.1);padding:15px;border-radius:10px;border:1px solid rgba(255,71,87,0.2);">
+                <div style="font-size:12px;color:rgba(255,255,255,0.5);">STOP LOSS (2x ATR)</div>
+                <div style="font-size:22px;font-weight:bold;color:#ff4757;">{fmt_rupiah(sl)}</div>
+                <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:4px;">Keluar jika harga sentuh ini</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with c_r2:
+            st.markdown(f"""
+            <div style="background:rgba(0,212,170,0.1);padding:15px;border-radius:10px;border:1px solid rgba(0,212,170,0.2);">
+                <div style="font-size:12px;color:rgba(255,255,255,0.5);">TAKE PROFIT (3x ATR)</div>
+                <div style="font-size:22px;font-weight:bold;color:#00d4aa;">{fmt_rupiah(tp)}</div>
+                <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:4px;">Target realistis swing trade</div>
+            </div>
+            """, unsafe_allow_html=True)
+            
+        st.markdown(f"<div style='font-size:11px;color:gray;text-align:center;margin-top:8px;'>ATR (14): {atr:.2f}</div>", unsafe_allow_html=True)
+        
+        # --- Relative Strength Card ---
+        rs_val = tech_metrics.get("relative_strength")
+        if rs_val is not None:
+            rs_color = "#00d4aa" if rs_val > 0 else "#ff4757"
+            st.markdown(f"""
+            <div style="background:rgba(255,255,255,0.03);padding:15px;border-radius:10px;border:1px solid rgba(255,255,255,0.05);margin-top:15px;">
+                <div style="font-size:12px;color:rgba(255,255,255,0.5);">{t('relative_strength', lang)}</div>
+                <div style="font-size:22px;font-weight:bold;color:{rs_color};">{rs_val*100:+.1f}%</div>
+                <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:4px;">Performa dibanding IHSG (20H)</div>
+            </div>
+            """, unsafe_allow_html=True)
+
     with c2:
         render_section_header("📋 Dimension Details")
         dims = [
             (t("technical", lang), row.get("technical_score", 50)),
             (t("fundamental", lang), row.get("fundamental_score", 50)),
+            (t("smart_money", lang), row.get("smart_money_score", 50)),
             (t("foreign_flow", lang), row.get("foreign_score", 50)),
         ]
         for dim_name, dim_score in dims:
-            c = score_color(dim_score)
             g = grade_from_score(dim_score)
+            c = score_color(dim_score)
             st.markdown(f"""
-            <div style="display:flex;justify-content:space-between;align-items:center;
-                        padding:12px 16px;margin:6px 0;border-radius:10px;
+            <div style="margin-bottom:12px;padding:10px;border-radius:8px;
                         background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
                 <span style="font-weight:600;color:rgba(255,255,255,0.8);">{dim_name}</span>
                 <div style="display:flex;align-items:center;gap:10px;">
@@ -147,69 +198,41 @@ def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
             </div>
             """, unsafe_allow_html=True)
 
-        # Show fundamental metrics if available
+        # Show fundamental metrics highlight
         details = score_details_cache.get(ticker, {})
         fund_metrics = details.get("fundamental", {}).get("metrics", {})
         if fund_metrics:
             st.markdown("<br>", unsafe_allow_html=True)
             render_section_header(t("fundamental_metrics", lang))
-            mcols = st.columns(3)
-            for i, (k, v) in enumerate(fund_metrics.items()):
-                with mcols[i % 3]:
-                    st.metric(k, v)
-                    
-            # --- Valuation Analysis ---
-            pe = fund_metrics.get("PER")
-            pbv = fund_metrics.get("PBV")
-            eps = fund_metrics.get("EPS")
-            c_price = row.get("price")
-            if isinstance(pbv, (int, float)) and isinstance(eps, (int, float)) and c_price and eps > 0 and pbv > 0:
-                try:
-                    if pbv > 100 or eps > c_price:
-                        # Yahoo Finance sering salah menghitung PBV karena perbedaan kurs USD/IDR di laporan keuangan
-                        st.markdown(f"""
-                        <div style="background:rgba(255,192,72,0.1);padding:12px;border-radius:8px;margin-top:10px;border-left:3px solid #ffc048;">
-                            <div style="font-weight:bold;margin-bottom:8px;color:#ffc048;">⚠️ Peringatan Data Anomali (Yahoo Finance)</div>
-                            <div style="font-size:14px;color:rgba(255,255,255,0.8);">
-                                Data PBV ({pbv:,.1f}x) dari Yahoo Finance terindikasi salah/corrupt (kemungkinan karena beda kurs USD/IDR di laporan keuangannya). Analisa Harga Wajar tidak dapat dilakukan.
-                            </div>
-                        </div>
-                        """, unsafe_allow_html=True)
-                    else:
-                        bvps = c_price / pbv
-                        graham = np.sqrt(22.5 * eps * bvps)
-                        margin = (graham - c_price) / c_price * 100
-                        status = "Undervalued (Murah)" if margin > 0 else "Overvalued (Mahal)"
-                        val_color = "#00d4aa" if margin > 0 else "#ff4757"
-                        
-                        st.markdown(f"""
-                        <div style="background:rgba(255,255,255,0.03);padding:12px;border-radius:8px;margin-top:10px;border-left:3px solid {val_color};">
-                            <div style="font-weight:bold;margin-bottom:8px;">⚖️ Analisa Valuasi (Harga Wajar / Graham Number)</div>
-                            <div style="display:flex;justify-content:space-between;align-items:center;">
-                                <div>
-                                    <span style="font-size:12px;color:rgba(255,255,255,0.6);">Estimasi Harga Wajar:</span><br>
-                                    <span style="font-weight:bold;font-size:16px;">{fmt_rupiah(graham)}</span>
-                                </div>
-                                <div style="text-align:right;">
-                                    <span style="font-size:12px;color:rgba(255,255,255,0.6);">Potensi / Resiko (Margin):</span><br>
-                                    <span style="font-weight:bold;color:{val_color};">{margin:+.1f}%</span>
-                                </div>
-                                <div style="text-align:right;">
-                                    <span style="font-size:12px;color:rgba(255,255,255,0.6);">Kesimpulan:</span><br>
-                                    <span style="font-weight:bold;color:{val_color};">{status}</span>
-                                </div>
-                            </div>
-                        </div>
-                        """, unsafe_allow_html=True)
-                except Exception as e:
-                    pass
-                    
-        # Show technical signals if available
+            
+            # Highlight Graham Number & PER/PBV
+            c_f1, c_f2 = st.columns(2)
+            with c_f1:
+                st.metric("PER", fund_metrics.get("PER", "N/A"))
+                st.metric("ROE", fund_metrics.get("ROE", "N/A"))
+            with c_f2:
+                st.metric("PBV", fund_metrics.get("PBV", "N/A"))
+                st.metric("DER", fund_metrics.get("DER", "N/A"))
+            
+            graham = fund_metrics.get("graham_number")
+            upside = fund_metrics.get("upside", 0)
+            if graham:
+                st.markdown(f"""
+                <div style="background:rgba(78,205,196,0.1);padding:12px;border-radius:8px;margin-top:5px;text-align:center;border:1px solid rgba(78,205,196,0.2);">
+                    <div style="font-size:11px;color:rgba(255,255,255,0.5);">GRAHAM NUMBER (FAIR VALUE)</div>
+                    <div style="font-size:20px;font-weight:bold;color:#4ecdc4;">{fmt_rupiah(graham)}</div>
+                    <div style="font-size:12px;color:{'#00d4aa' if upside > 0 else '#ff4757'};">
+                        {upside*100:+.1f}% Upside to Fair Value
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+        # Show technical signals
         tech_signals = details.get("technical", {}).get("signals", [])
         if tech_signals:
             st.markdown("<br>", unsafe_allow_html=True)
             render_section_header("Sinyal Teknikal (Aksi)")
-            for icon, msg in tech_signals:
+            for icon, msg in tech_signals[:4]: # Limit to top 4 signals
                 st.markdown(f"""
                 <div style="background:rgba(255,255,255,0.03);padding:8px 12px;border-radius:6px;margin-bottom:6px;border-left:2px solid rgba(255,255,255,0.2);">
                     <span style="font-size:16px;margin-right:8px;">{icon}</span>
@@ -313,26 +336,72 @@ def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
     else:
         st.info(t("no_data", lang))
 
-    # ── Foreign Flow Charts ──
-    render_section_header(t("foreign_activity", lang))
-    foreign_df = foreign_data_cache.get(ticker)
-    if foreign_df is not None and not foreign_df.empty:
-        foreign_sorted = foreign_df.sort_values("date")
-        colors_f = ["#00d4aa" if v >= 0 else "#ff4757" for v in foreign_sorted["foreign_net"]]
-        fig_f = go.Figure(go.Bar(
-            x=foreign_sorted["date"],
-            y=foreign_sorted["foreign_net"],
-            marker_color=colors_f,
-        ))
-        fig_f.update_layout(
-            template="plotly_dark",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            margin=dict(l=20, r=20, t=10, b=20),
-            height=250,
-            xaxis=dict(gridcolor="rgba(255,255,255,0.05)"),
-            yaxis=dict(gridcolor="rgba(255,255,255,0.05)", title="Foreign Net"),
-        )
-        st.plotly_chart(fig_f, use_container_width=True)
-    else:
-        st.info(t("no_data", lang))
+    # ── Smart Money & Foreign Flow Charts ──
+    bf1, bf2 = st.columns(2)
+
+    with bf1:
+        render_section_header(t("smart_money_details", lang))
+        details = score_details_cache.get(ticker, {})
+        sm_details = details.get("smart_money", {}).get("details", {})
+        
+        if sm_details:
+            vwma = sm_details.get("vwma_20")
+            poc = sm_details.get("poc_price")
+            vah = sm_details.get("vah")
+            val = sm_details.get("val")
+            cmf = sm_details.get("cmf")
+            
+            st.markdown(f"""
+            <div style="background:rgba(255,255,255,0.03);padding:15px;border-radius:10px;border:1px solid rgba(255,255,255,0.05);">
+                <div style="margin-bottom:12px;">
+                    <span style="font-size:12px;color:rgba(255,255,255,0.5);">VWMA (20-Day):</span><br>
+                    <span style="font-size:18px;font-weight:bold;color:#ffc048;">{fmt_rupiah(vwma)}</span>
+                    <span style="font-size:12px;margin-left:8px;color:{'#00d4aa' if sm_details.get('vwma_status') == 'Bullish (Above VWAP)' else '#ff4757'};">
+                        {sm_details.get('vwma_status')}
+                    </span>
+                </div>
+                <div style="margin-bottom:12px; display: flex; justify-content: space-between;">
+                    <div>
+                        <span style="font-size:12px;color:rgba(255,255,255,0.5);">POC:</span><br>
+                        <span style="font-size:18px;font-weight:bold;color:#4ecdc4;">{fmt_rupiah(poc)}</span>
+                    </div>
+                    <div style="text-align:right;">
+                        <span style="font-size:10px;color:rgba(255,255,255,0.4);">VALUE AREA (70%):</span><br>
+                        <span style="font-size:12px;color:#888;">{fmt_rupiah(val)} - {fmt_rupiah(vah)}</span>
+                    </div>
+                </div>
+                <div>
+                    <span style="font-size:12px;color:rgba(255,255,255,0.5);">Chaikin Money Flow (CMF):</span><br>
+                    <span style="font-size:18px;font-weight:bold;color:#00d4aa;">{cmf:+.3f}</span>
+                    <span style="font-size:12px;margin-left:8px;color:{'#00d4aa' if sm_details.get('cmf_status') == 'Accumulation' else '#ff4757' if sm_details.get('cmf_status') == 'Distribution' else '#888'};">
+                        {sm_details.get('cmf_status')}
+                    </span>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            st.info(t("no_data", lang))
+
+    with bf2:
+        render_section_header(t("foreign_activity", lang))
+        foreign_df = foreign_data_cache.get(ticker)
+        if foreign_df is not None and not foreign_df.empty:
+            foreign_sorted = foreign_df.sort_values("date")
+            colors_f = ["#00d4aa" if v >= 0 else "#ff4757" for v in foreign_sorted["foreign_net"]]
+            fig_f = go.Figure(go.Bar(
+                x=foreign_sorted["date"],
+                y=foreign_sorted["foreign_net"],
+                marker_color=colors_f,
+            ))
+            fig_f.update_layout(
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                margin=dict(l=20, r=20, t=10, b=20),
+                height=250,
+                xaxis=dict(gridcolor="rgba(255,255,255,0.05)"),
+                yaxis=dict(gridcolor="rgba(255,255,255,0.05)", title="Foreign Net"),
+            )
+            st.plotly_chart(fig_f, use_container_width=True)
+        else:
+            st.info(t("no_data", lang))

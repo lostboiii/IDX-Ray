@@ -139,6 +139,20 @@ def score_fundamental(data: dict) -> dict:
     if pm is not None and not (isinstance(pm, float) and math.isnan(pm)):
         metrics["Profit Margin"] = f"{pm * 100:.1f}%"
 
+    # ── Graham Number (Fair Value) ──
+    try:
+        eps = data.get("eps")
+        price = data.get("price")
+        pbv = data.get("pbv")
+        if eps and price and pbv and pbv > 0 and eps > 0:
+            bvps = price / pbv
+            # Graham formula: sqrt(22.5 * eps * bvps)
+            graham = (22.5 * eps * bvps) ** 0.5
+            metrics["graham_number"] = graham
+            metrics["upside"] = (graham - price) / price if price > 0 else 0
+    except:
+        pass
+
     # ── Weighted Total ──
     total = sum(s * w for _, s, w in scores)
 

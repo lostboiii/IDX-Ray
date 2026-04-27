@@ -16,6 +16,7 @@ TRANSLATIONS = {
         "total_score": "Skor Akhir",
         "technical": "Tren Harga (Teknikal)",
         "fundamental": "Kesehatan Keuangan",
+        "smart_money": "Aliran Volume (Smart Money)",
         "foreign_flow": "Minat Asing",
         "sector": "Sektor Bisnis",
         "price": "Harga",
@@ -33,6 +34,7 @@ TRANSLATIONS = {
         "preset_all": "Tampilkan Semua",
         "preset_value": "💎 Saham Murah Berkualitas",
         "preset_technical": "📈 Sedang Tren Naik",
+        "preset_smart_money": "🐳 Akumulasi Volume",
         "preset_foreign": "🌍 Diborong Asing",
         "search_stock": "Ketik nama atau kode saham...",
         "export_csv": "📥 Simpan Data (CSV)",
@@ -46,6 +48,7 @@ TRANSLATIONS = {
         "score_breakdown": "Rincian Nilai Saham",
         "technical_chart": "Pergerakan Harga Saham",
         "fundamental_metrics": "Fakta Keuangan (Fundamental)",
+        "smart_money_details": "Analisis Volume & VWAP",
         "foreign_activity": "Aktivitas Investor Asing",
         "per": "PER (Harga vs Untung)",
         "pbv": "PBV (Harga vs Aset)",
@@ -57,6 +60,13 @@ TRANSLATIONS = {
         "no_data": "Maaf, datanya belum tersedia",
         "fetch_progress": "Sedang menganalisa",
         "stocks_analyzed": "saham diproses",
+        "turnover": "Likuiditas (Turnover)",
+        "momentum": "Momentum Skor (5H)",
+        "stop_loss": "Batas Rugi (Stop Loss)",
+        "take_profit": "Target Profit",
+        "vah": "Value Area High",
+        "val": "Value Area Low",
+        "relative_strength": "Kekuatan Relatif (vs IHSG)",
     },
     "en": {
         "app_title": "🛰️ IDX-Ray",
@@ -68,6 +78,7 @@ TRANSLATIONS = {
         "total_score": "Total Score",
         "technical": "Technical",
         "fundamental": "Fundamental",
+        "smart_money": "Smart Money Flow",
         "foreign_flow": "Foreign Flow",
         "sector": "Sector",
         "price": "Price",
@@ -85,6 +96,7 @@ TRANSLATIONS = {
         "preset_all": "All Stocks",
         "preset_value": "💎 Value Picks",
         "preset_technical": "📈 Technical Breakout",
+        "preset_smart_money": "🐳 Volume Accumulation",
         "preset_foreign": "🌍 Foreign Favorites",
         "search_stock": "Search stocks...",
         "export_csv": "📥 Export CSV",
@@ -98,6 +110,7 @@ TRANSLATIONS = {
         "score_breakdown": "Score Breakdown",
         "technical_chart": "Technical Chart",
         "fundamental_metrics": "Fundamental Metrics",
+        "smart_money_details": "Volume & VWAP Analysis",
         "foreign_activity": "Foreign Activity",
         "per": "PER",
         "pbv": "PBV",
@@ -109,6 +122,13 @@ TRANSLATIONS = {
         "no_data": "Data not available",
         "fetch_progress": "Fetching data",
         "stocks_analyzed": "stocks analyzed",
+        "turnover": "Liquidity (Turnover)",
+        "momentum": "Score Momentum (5D)",
+        "stop_loss": "Stop Loss",
+        "take_profit": "Take Profit",
+        "vah": "Value Area High",
+        "val": "Value Area Low",
+        "relative_strength": "Relative Strength (vs IHSG)",
     },
 }
 
@@ -218,3 +238,45 @@ def grade_from_score(score):
         return "C"
     else:
         return "D"
+
+
+def generate_insight(row: dict, lang: str = "id") -> str:
+    """Generate human-readable trading insight."""
+    score = row.get("total_score", 0)
+    tech = row.get("technical_score", 0)
+    fund = row.get("fundamental_score", 0)
+    sm = row.get("smart_money_score", 0)
+    mom = row.get("score_momentum", 0)
+    
+    if lang == "id":
+        if score >= 80:
+            msg = "🌟 Saham Bluechip/Top Pick. "
+            if tech >= 70: msg += "Tren sangat kuat, layak hold/buy. "
+            else: msg += "Fundamental bagus tapi teknikal butuh koreksi. "
+        elif score >= 65:
+            msg = "📈 Prospek Positif. "
+            if mom > 0: msg += "Momentum sedang naik. "
+            if sm >= 70: msg += "Ada indikasi akumulasi volume besar. "
+        elif score >= 50:
+            msg = "⚖️ Kondisi Netral/Watchlist. "
+            if fund > 70: msg += "Valuasi murah tapi pergerakan harga lesu. "
+        else:
+            msg = "⚠️ Berisiko Tinggi. "
+            if tech < 40: msg += "Tren turun kuat, hindari dulu. "
+        return msg
+    else:
+        if score >= 80:
+            msg = "🌟 Top Tier Pick. "
+            if tech >= 70: msg += "Strong trend, recommended buy/hold. "
+            else: msg += "Solid fundamentals but technicals are lagging. "
+        elif score >= 65:
+            msg = "📈 Positive Prospect. "
+            if mom > 0: msg += "Improving momentum. "
+            if sm >= 70: msg += "Signs of big volume accumulation. "
+        elif score >= 50:
+            msg = "⚖️ Neutral/Watchlist. "
+            if fund > 70: msg += "Cheap valuation but price is stagnant. "
+        else:
+            msg = "⚠️ High Risk. "
+            if tech < 40: msg += "Strong downtrend, better to avoid. "
+        return msg

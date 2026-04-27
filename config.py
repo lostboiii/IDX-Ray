@@ -7,9 +7,10 @@ Semua parameter scoring, bobot, dan threshold bisa diatur di sini.
 # SCORING WEIGHTS (total harus = 1.0)
 # ─────────────────────────────────────────────
 SCORING_WEIGHTS = {
-    "technical":    0.35,   # Bobot analisis teknikal
-    "fundamental":  0.35,   # Bobot analisis fundamental
-    "foreign_flow": 0.30,   # Bobot foreign flow (asing)
+    "technical":    0.25,   # Bobot analisis teknikal
+    "fundamental":  0.25,   # Bobot analisis fundamental
+    "smart_money":  0.25,   # Bobot smart money / volume profile
+    "foreign_flow": 0.25,   # Bobot foreign flow (asing)
 }
 
 # ─────────────────────────────────────────────
@@ -34,6 +35,9 @@ TECHNICAL = {
     "volume_sma_period": 20,
     "stoch_k": 14,
     "stoch_d": 3,
+    "atr_period": 14,
+    "atr_multiplier_sl": 2.0,  # Stop Loss multiplier
+    "atr_multiplier_tp": 3.0,  # Take Profit multiplier
 }
 
 # ─────────────────────────────────────────────
@@ -73,6 +77,23 @@ FUNDAMENTAL = {
     "roa_excellent": 0.10,
     "roa_good": 0.05,
     "roa_fair": 0.02,
+}
+
+# ─────────────────────────────────────────────
+# SMART MONEY PARAMETERS
+# ─────────────────────────────────────────────
+SMART_MONEY = {
+    "vwma_period": 20,
+    "poc_lookback": 60,
+    "value_area_pct": 0.70,  # 70% of volume
+}
+
+# ─────────────────────────────────────────────
+# RISK & LIQUIDITY PARAMETERS
+# ─────────────────────────────────────────────
+RISK_LIQUIDITY = {
+    "min_turnover_miliar": 2.0,    # Default min 2 Miliar/hari
+    "rs_period": 20,               # Relative Strength period
 }
 
 # ─────────────────────────────────────────────
