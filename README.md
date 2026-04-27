@@ -1,4 +1,4 @@
-# 🛰️ IDX-Ray (sebelumnya SahamRadar)
+# 🛰️ IDX-Ray
 
 **IDX-Ray** adalah aplikasi web screener dan penganalisis saham pintar khusus untuk pasar saham Indonesia (IHSG). Aplikasi ini memberikan analisis 360 derajat meliputi analisis **Teknikal**, **Fundamental**, dan **Foreign Flow** untuk membantu trader dan investor membuat keputusan berdasarkan data.
 
@@ -36,12 +36,6 @@ streamlit run app.py
 ```
 Aplikasi akan otomatis terbuka di browser melalui alamat `http://localhost:8501`.
 
-## 💡 Mengapa Tidak Ada Fitur Broksum (Broker Summary)?
-Sesuai rancangan aplikasi *open-source* ini, fitur Broksum dihilangkan. Bursa Efek Indonesia (IDX) **tidak menyediakan API Publik Gratis** untuk data ringkasan broker (Broksum). Data tersebut sangat privat dan biasanya dijual dengan harga premium ke sekuritas (seperti Ajaib, Stockbit) atau terminal institusi besar (seperti Bloomberg Terminal / RTI Premium). 
-
-Mengandalkan *scraping* / robot ke website sekuritas pihak ketiga akan melanggar *Term of Service* (TOS) mereka dan sangat rentan *error* (kode cepat usang).
-
-**Alternatif yang Kami Gunakan:**
 Aplikasi ini memaksimalkan penggunaan analisis **Teknikal Volume Profil / Price Action** serta **Analisis Valuasi & Laporan Keuangan** publik via Yahoo Finance.
 
 ## 🛠️ Stack Teknologi
@@ -50,5 +44,4 @@ Aplikasi ini memaksimalkan penggunaan analisis **Teknikal Volume Profil / Price 
 - **Data Processing**: Pandas, NumPy
 - **Charting**: Plotly
 
-## 📝 Lisensi
 Aplikasi ini *Open-Source* dan dibuat untuk tujuan Edukasi & Riset. Bukan merupakan paksaan atau saran beli/jual investasi.
