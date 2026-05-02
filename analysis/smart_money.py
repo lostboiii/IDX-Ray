@@ -5,7 +5,7 @@ Analyzes if the stock is being accumulated based on volume footprints.
 """
 import pandas as pd
 import numpy as np
-import pandas_ta as ta
+from utils.indicators import vwma, cmf
 from config import SMART_MONEY
 from utils.helpers import clamp
 
@@ -24,7 +24,7 @@ def score_smart_money(ohlcv: pd.DataFrame) -> dict:
     # Using VWMA as a proxy for multi-day VWAP since we use daily data
     vwma_period = SMART_MONEY.get("vwma_period", 20)
     try:
-        df["VWMA"] = ta.vwma(df["Close"], df["Volume"], length=vwma_period)
+        df["VWMA"] = vwma(df["Close"], df["Volume"], length=vwma_period)
         vwma_val = df["VWMA"].iloc[-1]
         
         if pd.notna(vwma_val) and vwma_val > 0:
@@ -49,7 +49,7 @@ def score_smart_money(ohlcv: pd.DataFrame) -> dict:
     # 2. Volume Trend (Is volume increasing on up days?)
     # Calculate Accumulation/Distribution Line (ADL) or CMF
     try:
-        df["CMF"] = ta.cmf(df["High"], df["Low"], df["Close"], df["Volume"], length=20)
+        df["CMF"] = cmf(df["High"], df["Low"], df["Close"], df["Volume"], length=20)
         cmf_val = df["CMF"].iloc[-1]
         
         if pd.notna(cmf_val):

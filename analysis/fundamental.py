@@ -13,10 +13,11 @@ def score_fundamental(data: dict) -> dict:
     Returns dict with total score and component scores.
     """
     if not data:
-        return {"score": 50, "components": {}, "metrics": {}}
+        return {"score": 50, "components": {}, "metrics": {}, "signals": [], "verdict": "No data"}
 
     scores = []
     metrics = {}
+    signals = []
     F = FUNDAMENTAL
 
     # ── 1. PER Score (lower is better for value) ──
@@ -36,6 +37,8 @@ def score_fundamental(data: dict) -> dict:
         else:
             per_score = 15
         metrics["PER"] = round(per, 2)
+        if per_score >= 80: signals.append(("💎", f"PER Rendah ({per:.1f}x) - Valuasi Murah"))
+        elif per_score <= 30: signals.append(("⚠️", f"PER Tinggi ({per:.1f}x) - Valuasi Premium"))
     scores.append(("per", per_score, 0.20))
 
     # ── 2. PBV Score (lower is better) ──
@@ -55,6 +58,8 @@ def score_fundamental(data: dict) -> dict:
         else:
             pbv_score = 15
         metrics["PBV"] = round(pbv, 2)
+        if pbv_score >= 80: signals.append(("📚", f"PBV Rendah ({pbv:.1f}x) - Dibawah Nilai Buku"))
+        elif pbv_score <= 30: signals.append(("⚠️", f"PBV Tinggi ({pbv:.1f}x) - Harga Premium"))
     scores.append(("pbv", pbv_score, 0.20))
 
     # ── 3. ROE Score (higher is better) ──
@@ -72,6 +77,8 @@ def score_fundamental(data: dict) -> dict:
         else:
             roe_score = 15
         metrics["ROE"] = f"{roe * 100:.1f}%"
+        if roe_score >= 80: signals.append(("📈", f"ROE Tinggi ({roe*100:.1f}%) - Sangat Efisien"))
+        elif roe_score <= 40: signals.append(("📉", f"ROE Rendah ({roe*100:.1f}%) - Kurang Efisien"))
     scores.append(("roe", roe_score, 0.25))
 
     # ── 4. DER Score (lower is better) ──
@@ -89,6 +96,8 @@ def score_fundamental(data: dict) -> dict:
         else:
             der_score = 10
         metrics["DER"] = round(der, 2)
+        if der_score >= 80: signals.append(("🛡️", f"Hutang Rendah (DER {der:.2f}) - Struktur Modal Kuat"))
+        elif der_score <= 30: signals.append(("☢️", f"Hutang Tinggi (DER {der:.2f}) - Resiko Solvabilitas"))
     scores.append(("der", der_score, 0.15))
 
     # ── 5. ROA Score (higher is better) ──
@@ -153,11 +162,16 @@ def score_fundamental(data: dict) -> dict:
     except:
         pass
 
-    # ── Weighted Total ──
-    total = sum(s * w for _, s, w in scores)
+    # ── Verdict ──
+    if total >= 80: verdict = "Undervalued / Quality"
+    elif total >= 60: verdict = "Fair Value / Healthy"
+    elif total >= 40: verdict = "Speculative / Average"
+    else: verdict = "Overvalued / Weak"
 
     return {
         "score": round(clamp(total), 1),
         "components": {name: round(s, 1) for name, s, _ in scores},
         "metrics": metrics,
+        "signals": signals,
+        "verdict": verdict
     }

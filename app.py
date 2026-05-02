@@ -80,6 +80,13 @@ def load_all_data(_stock_list, _weights_tuple):
 
     total = len(tickers)
 
+    weights = {
+        "technical": _weights_tuple[0],
+        "fundamental": _weights_tuple[1],
+        "smart_money": _weights_tuple[2],
+        "foreign_flow": _weights_tuple[3],
+    }
+
     for i, ticker in enumerate(tickers):
         progress = (i + 1) / total
         progress_bar.progress(progress)
@@ -101,14 +108,6 @@ def load_all_data(_stock_list, _weights_tuple):
             fund_result = score_fundamental(fund_data)
             smart_money_result = score_smart_money(ohlcv)
             foreign_result = score_foreign_flow(foreign_df)
-
-            # Convert _weights_tuple back to dict
-            weights = {
-                "technical": _weights_tuple[0],
-                "fundamental": _weights_tuple[1],
-                "smart_money": _weights_tuple[2],
-                "foreign_flow": _weights_tuple[3],
-            }
 
             # Combined score
             combined = calculate_total_score(
@@ -163,6 +162,14 @@ def load_all_data(_stock_list, _weights_tuple):
                 "smart_money_score": 50,
                 "foreign_score": 50,
             })
+            # Also store default details to avoid KeyErrors later
+            score_details[ticker] = {
+                "technical": {"score": 50, "components": {}, "signals": []},
+                "fundamental": {"score": 50, "metrics": {}},
+                "smart_money": {"score": 50, "details": {}},
+                "foreign": {"score": 50, "details": {}},
+                "combined": {"total_score": 50, "grade": "C+", "weights": weights},
+            }
 
     progress_bar.empty()
     status_text.empty()
@@ -180,7 +187,8 @@ def load_all_data(_stock_list, _weights_tuple):
             # Current Tech Score with IHSG
             tech_res = score_technical(ohlcv, ihsg_ohlcv)
             row["technical_score"] = tech_res["score"]
-            score_details[ticker]["technical"] = tech_res
+            if ticker in score_details:
+                score_details[ticker]["technical"] = tech_res
             
             # Score Momentum (Compare current with 5 days ago)
             if len(ohlcv) > 10:

@@ -9,6 +9,7 @@ import pandas as pd
 import numpy as np
 from utils.helpers import t, score_color, grade_from_score, fmt_rupiah, fmt_percent, fmt_number
 from ui.components import render_section_header, render_kpi_card
+from analysis.mirofish_simulation import get_mirofish_simulation
 
 
 def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
@@ -224,8 +225,50 @@ def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
                     <div style="font-size:12px;color:{'#00d4aa' if upside > 0 else '#ff4757'};">
                         {upside*100:+.1f}% Upside to Fair Value
                     </div>
+                    <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-top:4px;">
+                        Verdict: <span style="color:#4ecdc4;font-weight:bold;">{details.get('fundamental', {}).get('verdict', 'N/A')}</span>
+                    </div>
                 </div>
                 """, unsafe_allow_html=True)
+
+            # Fundamental signals list
+            fund_signals = details.get("fundamental", {}).get("signals", [])
+            if fund_signals:
+                st.markdown("<br>", unsafe_allow_html=True)
+                for icon, msg in fund_signals:
+                    st.markdown(f"""
+                    <div style="background:rgba(255,255,255,0.02);padding:6px 10px;border-radius:6px;margin-bottom:4px;border-left:2px solid rgba(78,205,196,0.3);">
+                        <span style="font-size:14px;">{icon} {msg}</span>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+            # --- Fundamental Score Breakdown (Sub-scores) ---
+            fund_components = details.get("fundamental", {}).get("components", {})
+            if fund_components:
+                st.markdown("<br>", unsafe_allow_html=True)
+                st.markdown("<div style='font-size:12px;color:gray;font-weight:bold;margin-bottom:8px;'>DETIL SKOR FUNDAMENTAL</div>", unsafe_allow_html=True)
+                
+                # Grouping for cleaner UI
+                sub_dims = [
+                    ("Valuation (PER/PBV)", (fund_components.get("per", 50) + fund_components.get("pbv", 50)) / 2),
+                    ("Profitability (ROE/ROA)", (fund_components.get("roe", 50) + fund_components.get("roa", 50)) / 2),
+                    ("Solvability (DER)", fund_components.get("der", 50)),
+                    ("Dividends", fund_components.get("div_yield", 50)),
+                ]
+                
+                for label, val in sub_dims:
+                    c = score_color(val)
+                    st.markdown(f"""
+                    <div style="margin-bottom:6px;">
+                        <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.5);">
+                            <span>{label}</span>
+                            <span>{val:.0f}</span>
+                        </div>
+                        <div style="width:100%;height:4px;background:rgba(255,255,255,0.05);border-radius:2px;">
+                            <div style="width:{val}%;height:100%;background:{c};border-radius:2px;opacity:0.6;"></div>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
         # Show technical signals
         tech_signals = details.get("technical", {}).get("signals", [])
@@ -405,3 +448,61 @@ def render_detail(screener_df: pd.DataFrame, ohlcv_cache: dict,
             st.plotly_chart(fig_f, use_container_width=True)
         else:
             st.info(t("no_data", lang))
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # ── MiroFish Social AI Simulation ──
+    render_section_header("🐟 MiroFish — Social AI Simulation")
+    
+    # Prepare metrics for simulation
+    details = score_details_cache.get(ticker, {})
+    fund_metrics = details.get("fundamental", {}).get("metrics", {})
+    tech_indicators = details.get("technical", {}).get("indicators", {})
+    sm_details = details.get("smart_money", {}).get("details", {})
+    
+    sim_metrics = {
+        'technical': row.get("technical_score", 50),
+        'fundamental': row.get("fundamental_score", 50),
+        'smart_money': row.get("smart_money_score", 50),
+        'foreign_flow': row.get("foreign_score", 50),
+        'price': row.get("price"),
+        'upside': fund_metrics.get("upside", 0),
+        'relative_strength': tech_indicators.get("relative_strength", 0),
+        'cmf': sm_details.get("cmf", 0),
+        'trend': row.get("weekly_trend", "Neutral")
+    }
+    
+    simulation = get_mirofish_simulation(ticker, sim_metrics, lang)
+    
+    sim_col1, sim_col2 = st.columns([1, 2])
+    
+    with sim_col1:
+        st.markdown(f"""
+        <div style="background:rgba(255,255,255,0.03);padding:20px;border-radius:15px;border:1px solid rgba(255,255,255,0.05);text-align:center;">
+            <div style="font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:10px;letter-spacing:1px;text-transform:uppercase;">AI Agent Consensus</div>
+            <div style="font-size:20px;font-weight:900;color:{simulation['consensus_color']};margin-bottom:15px;">
+                {simulation['consensus']}
+            </div>
+            <div style="font-size:48px;font-weight:900;color:#fff;">{simulation['sentiment_score']:.0f}</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:5px;">Social Sentiment Score</div>
+            <div style="margin-top:20px;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden;">
+                <div style="width:{simulation['sentiment_score']}%;height:100%;background:{simulation['consensus_color']};"></div>
+            </div>
+        </div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:10px;font-style:italic;padding:0 10px;">
+            *Simulasi ini dihasilkan oleh multi-agent AI yang menganalisis data teknikal, fundamental, dan aliran dana secara independen.
+        </div>
+        """, unsafe_allow_html=True)
+        
+    with sim_col2:
+        for comment in simulation['comments']:
+            agent = comment['agent']
+            st.markdown(f"""
+            <div style="display:flex;gap:15px;margin-bottom:15px;background:rgba(255,255,255,0.02);padding:12px;border-radius:12px;border-left:4px solid {agent['color']};">
+                <div style="font-size:24px;">{agent['avatar']}</div>
+                <div>
+                    <div style="font-weight:bold;color:{agent['color']};font-size:13px;">{agent['name']}</div>
+                    <div style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.4;margin-top:4px;">"{comment['text']}"</div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)

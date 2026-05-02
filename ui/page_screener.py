@@ -23,6 +23,7 @@ def render_screener(screener_df: pd.DataFrame, lang: str = "id"):
         # Preset filters
         preset = st.selectbox(
             t("filter_preset", lang),
+            [
                 t("preset_all", lang),
                 t("preset_value", lang),
                 t("preset_technical", lang),
